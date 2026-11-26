@@ -1,22 +1,22 @@
 # Architecture
 
-> **Product shape is not decided yet.**  
-> Compare options in [Architecture options](10-architecture-options.md) and record the choice as [Decision 0](08-open-decisions.md).  
-> This page holds **shared** context that applies to every serious option (A / A′ / B / B+). Option C (benefits SoR inside FR/NSR/DR) is documented in the options brief and is **not** assumed here.
+> **Chosen product shape: B+** — standalone IBR service as system of record; FR / NSR / DR extensions **read** it.  
+> Other options (A, A′, B, C) remain documented in [Architecture options](10-architecture-options.md) for history and comparison.  
+> Decision recorded in [Open decisions — Decision 0](08-open-decisions.md#0-product-shape-where-ibr-lives).
 
 OpenG2P’s 2026 roadmap calls out finishing DCI IBR work alongside Disability Registry interoperability.
 
-## Operating model (shared)
+## Operating model
 
 | Actor | Role toward IBR |
 |---|---|
 | PBMS / other SP-MIS (partners) | **Write** enrolments & benefits; call `/enrolled` |
-| Registry / programme staff | **Read** programmes & benefits; investigate overlap |
+| Registry / programme staff | **Read** via panels in NSR / FR / DR (and optional IBR staff API) |
 | Field intake | Does **not** register people into IBR |
 
 IBR is a **cross-programme ledger**, not a social registry and not PBMS.
 
-## System context (shared)
+## System context (B+)
 
 ```
 ┌──────────────────┐   read eligibility    ┌─────────────────┐
@@ -25,16 +25,16 @@ IBR is a **cross-programme ledger**, not a social registry and not PBMS.
 │ Disability / …   │                       └────────┬────────┘
 └────────▲─────────┘                                │
          │                                          │ PRS.IBR.02 / .03
-         │ PRS.IBR.04                               │ enrolment + benefits
-         │ analysis query                           │
+         │ PRS.IBR.04                               │ POST …/enrollment/updates
+         │ + staff UI read (ibr-client)             │
          │                                          ▼
          │                                 ┌─────────────────┐
-         └─────────────────────────────────│       IBR       │
+         └─────────────────────────────────│  IBR service    │
                                            │  (ledger SoR)   │
                                            └────────┬────────┘
                                                     │
                           PRS.IBR.01 / search       │
-                          + staff read (path TBD)   │
+                          POST …/enrolled           │
                                                     ▼
                                            ┌─────────────────┐
                                            │ Other SP-MIS /  │
@@ -43,59 +43,77 @@ IBR is a **cross-programme ledger**, not a social registry and not PBMS.
                                            └─────────────────┘
 ```
 
-How staff **reach** IBR data depends on the option:
+## Runtime components
 
-| Option | Staff reach IBR via |
-|---|---|
-| A / A′ | IBR’s own staff portal |
-| B | Thin IBR admin UI or APIs only |
-| B+ | Panels inside NSR / FR / DR that **call** IBR (read) |
-| C | Data stored on SR records (not recommended as SoR) |
+Same packaging as Consent Manager / Partner Management:
 
-## Primary data flows (shared)
+| Component | Path | Responsibility |
+|---|---|---|
+| IBR backend | `backend/` (`openg2p_ibr` on `openg2p-fastapi-common`) | Partner + staff APIs by `IBR_API_AUDIENCE` |
+| Partner routes | `PartnerController` | `/ibr/v1/enrollment/updates`, `/ibr/v1/enrolled` |
+| Staff routes | `StaffController` | `/ibr/v1/beneficiaries/{id}/enrolments` |
+| `openg2p-ibr-client` | `client/` | HTTP client for FR/NSR/DR |
+| Container | `docker/ibr-api/` | migrate + gunicorn |
+| Helm | `deployment/charts/openg2p-ibr/` | partner-api + staff-api, postgres-init, keycloak-init |
+| PostgreSQL | `ibr_db` | Beneficiary, Programme, Enrolment, Benefit |
 
-### 1. Publish benefits and enrolments (PBMS → IBR)
+## Logical layers
 
-1. PBMS builds DCI `Beneficiary` records after a cycle or status change.
-2. PBMS calls `POST /enrollment/updates` (API.IBR.01).
-3. IBR upserts Beneficiary / Enrolment / Benefit; acknowledges receipt.
-4. Ingest is **idempotent**.
+```
+┌─────────────────────────────────────────────────────────┐
+│ Registry staff UI (NSR / FR / DR)                        │
+│   “Programmes & benefits” panel → ibr-client             │
+├─────────────────────────────────────────────────────────┤
+│ IBR service APIs                                         │
+│   Partner: updates, enrolled   Staff: read by id         │
+├─────────────────────────────────────────────────────────┤
+│ Domain services                                          │
+│   ingest · enrolment check · beneficiary query           │
+├─────────────────────────────────────────────────────────┤
+│ Persistence                                              │
+│   beneficiaries · programmes · enrolments · benefits     │
+└─────────────────────────────────────────────────────────┘
+```
+
+## Primary data flows
+
+### 1. Publish (PBMS → IBR)
+
+1. PBMS builds beneficiary + enrolment + benefit payloads after a cycle or status change.
+2. PBMS calls `POST /ibr/v1/enrollment/updates`.
+3. IBR upserts rows idempotently; acknowledges receipt.
 
 ### 2. Enrolment check (PBMS → IBR)
 
-1. PBMS calls `POST /enrolled` with subject + programme code.
-2. IBR returns **yes / no only**.
+1. PBMS calls `POST /ibr/v1/enrolled`.
+2. IBR returns yes/no (default: Active + Reinstated).
 
-### 3. Search (partners → IBR)
+### 3. Staff read (Registry → IBR)
 
-DCI sync/async search over beneficiary / enrolment / benefit facts (depth depends on phase).
+1. Staff opens a person/household in NSR/FR/DR.
+2. Registry backend calls `ibr-client` with UIN / household id.
+3. IBR staff API returns enrolments and benefits; registry does **not** persist them as SoR.
 
-### 4. Analysis enrichment (IBR → Social Registry)
+### 4. Analysis (IBR → SR)
 
-IBR (or analytics) queries SR for attributes not stored in IBR (PRS.IBR.04). Do not copy SR wholesale into IBR.
+Optional later (PRS.IBR.04): join IBR subjects with SR attributes without copying SR into IBR.
 
-### 5. Staff read (option-dependent)
+## Repository layout (B+)
 
-- **A / A′ / B:** query IBR APIs or IBR UI directly  
-- **B+:** registry staff API/UI calls IBR by UIN / household id; registries do **not** own benefit facts  
+```
+ibr/
+├── docs/
+├── backend/                         # openg2p_ibr (fastapi-common Initializer)
+├── client/                          # openg2p_ibr_client
+├── docker/ibr-api/Dockerfile
+├── deployment/charts/openg2p-ibr/
+├── docker-compose.yml
+└── README.md
+```
 
-## Trust and access (shared)
+## Non-goals
 
-| Concern | Approach |
-|---|---|
-| Partner authentication | Partner credentials (Keycloak / Partner Management patterns) |
-| Envelope integrity | Signed DCI envelopes where applicable |
-| Data minimisation | `/enrolled` is boolean; IBR stores minimal PII |
-| Audit | Who published which batch; who queried `/enrolled` |
-
-## Non-goals (shared)
-
-- Embedding IBR tables inside the PBMS database
+- Embedding benefit SoR inside FR/NSR/DR
 - Making IBR the disbursement executor
-- Mirroring full Social Registry records into IBR
-- Requiring a single PBMS instance (IBR must accept multiple publishers)
-- Using FR/NSR/DR as the **system of record** for benefits (see options brief — reject C as SoR)
-
-## After Decision 0
-
-When a product shape is chosen, update this page to describe **only** that option’s runtime components, layering, and deployment layout (and keep the options brief as historical decision record).
+- Full Registry Gen2 manifestation (Option A/A′ — deferred; see options brief)
+- Hard dependency on full DCI envelope crypto in the first vertical slice (auth hooks are stubbed; B2 library adoption follows)

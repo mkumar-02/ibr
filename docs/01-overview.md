@@ -60,9 +60,9 @@ IBR is both:
  for analysis only                                  (not stored in IBR)
 ```
 
-**Product shape is open:** IBR may be a Registry Gen2 manifestation, a standalone service, and/or a service that FR/NSR/DR **call for read**. Compare options in [Architecture options](10-architecture-options.md) before implementation.
+**Product shape: B+** — standalone IBR service is SoR; FR/NSR/DR **read** via `openg2p-ibr-client`. Alternatives remain in [Architecture options](10-architecture-options.md).
 
-Operating model we assume in all serious options: **partners (PBMS) write; staff mostly read.** Benefits should not become a second socio-economic store inside each social registry.
+Operating model: **partners (PBMS) write; staff mostly read.** Benefits must not become a second socio-economic store inside each social registry.
 
 ## In scope (documentation phase)
 

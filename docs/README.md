@@ -6,8 +6,8 @@ Documentation for the OpenG2P Integrated Beneficiary Registry. **No implementati
 
 1. [Overview](01-overview.md) — why IBR exists
 2. [Architecture](02-architecture.md) — shared context (option-neutral)
-3. [Architecture options](10-architecture-options.md) — **choose A / A′ / B / B+ / C**
-4. [Open decisions](08-open-decisions.md) — Decision 0 + remaining choices
+3. [Architecture options](10-architecture-options.md) — A / A′ / B / B+ / C (B+ chosen; others retained)
+4. [Open decisions](08-open-decisions.md) — Decision 0 = B+; remaining choices
 5. [Domain model](03-domain-model.md) — what we store
 6. [DCI processes](04-dci-processes.md) — interoperability use cases
 7. [APIs](05-apis.md) — endpoints

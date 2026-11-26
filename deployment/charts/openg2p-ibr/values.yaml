@@ -1,0 +1,361 @@
+global:
+  # Hostname segment. Leave EMPTY to auto-pick the install namespace.
+  namespace: ""
+  baseDomain: '{{ .Values.global.namespace | default .Release.Namespace }}.openg2p.org'
+
+  # --- Database (provisioned by postgres-init; shared commons Postgres) ---
+  postgresqlHost: commons-postgresql
+  ibrDB: '{{ printf "%s" .Release.Name | replace "-" "_" }}'
+  ibrDBPort: 5432
+  ibrDBUser: '{{ printf "%s_user" .Release.Name | replace "-" "_" }}'
+  ibrDBSecret: '{{ .Release.Name }}-db'
+  ibrDBUserPasswordKey: '{{ .Release.Name }}-db-user'
+  dbPoolSize: 5
+  dbPoolMaxOverflow: 10
+  dbPoolPrePing: true
+  dbPoolRecycle: 1800
+
+  # --- Hostnames ---
+  partnerApiHostname: 'ibr-partner-api.{{ tpl .Values.global.baseDomain $ }}'
+  staffApiHostname: 'ibr-staff-api.{{ tpl .Values.global.baseDomain $ }}'
+
+  # --- Keycloak (staff audience) ---
+  keycloakBaseUrl: 'https://keycloak.{{ tpl .Values.global.baseDomain $ }}'
+  keycloakRealm: staff
+  keycloakIssuerUrl: '{{ tpl .Values.global.keycloakBaseUrl $ }}/realms/{{ .Values.global.keycloakRealm }}'
+  authClientId: '{{ .Release.Name }}-staff'
+  authAdminRole: IBR_ADMIN
+  authClientSecret: '{{ .Release.Name }}-staff'
+  authClientSecretKey: client_secret
+
+  # --- Partner Management (partner keys; Phase 1 partner auth still optional) ---
+  partnerManagementApiUrl: http://commons-services-pm-partner-api
+
+  # --- Shared commons IAM staff-portal-api ---
+  iamServiceUrl: 'http://commons-services-iam-staff-portal-api'
+  loginProviderId: "1"
+
+  imageRegistry: ""
+  imagePullSecrets: []
+
+# ============================ Postgres init ============================
+postgres-init:
+  enabled: true
+  postgresql:
+    host: '{{ .Values.global.postgresqlHost }}'
+    port: 5432
+    existingSecret: commons-postgresql
+    existingSecretPostgresPasswordKey: postgres-password
+  databases:
+    - name: '{{ tpl .Values.global.ibrDB $ }}'
+      user: '{{ tpl .Values.global.ibrDBUser $ }}'
+      secret: '{{ tpl .Values.global.ibrDBSecret $ }}'
+      secretUserPasswordKey: '{{ tpl .Values.global.ibrDBUserPasswordKey $ }}'
+
+# ============================ Keycloak init ============================
+# Staff OIDC client + IBR_ADMIN role. Partner API does not use Keycloak.
+keycloak-init:
+  enabled: true
+  keycloak:
+    url: 'http://commons-keycloak:80'
+    user: 'admin'
+    password: ''
+    existingSecret: 'commons-keycloak'
+    existingSecretKey: 'admin-password'
+  suffix: '{{ .Release.Namespace }}'
+  realms:
+    staff:
+      clients:
+        - clientId: '{{ .Release.Name }}-staff'
+          name: IBR Staff API
+          publicClient: false
+          redirectUris:
+            - 'https://{{ tpl .Values.global.staffApiHostname $ }}/*'
+          clientRoles:
+            - IBR_ADMIN
+      users:
+        - username: admin
+          clientRoleMappings:
+            '{{ .Release.Name }}-staff':
+              - IBR_ADMIN
+
+# ============================ IAM registration ============================
+iamRegister:
+  enabled: false
+  runAsHook: true
+  applicationDescription: "Integrated Beneficiary Registry"
+  image:
+    repository: curlimages/curl
+    tag: "8.11.1"
+    pullPolicy: IfNotPresent
+  backoffLimit: 5
+  tokenMaxAttempts: 30
+  registerMaxAttempts: 10
+  ttlSecondsAfterFinished: 600
+  annotations:
+    "helm.sh/hook": post-install,post-upgrade
+    "helm.sh/hook-weight": "20"
+    "helm.sh/hook-delete-policy": before-hook-creation
+  payloadAnnotations:
+    "helm.sh/hook": post-install,post-upgrade
+    "helm.sh/hook-weight": "19"
+    "helm.sh/hook-delete-policy": before-hook-creation
+  resources:
+    requests:
+      cpu: 25m
+      memory: 64Mi
+    limits:
+      memory: 128Mi
+
+# ============================ partner-api ============================
+partnerApi:
+  enabled: true
+  nameOverride: partner-api
+  apiAudience: partner
+
+  replicaCount: 1
+  containerPort: 8000
+
+  image:
+    repository: openg2p/openg2p-ibr-api
+    tag: develop
+    pullPolicy: Always
+
+  serviceAccount:
+    create: true
+    name: ""
+
+  service:
+    type: ClusterIP
+    port: 80
+
+  autoscaling:
+    enabled: false
+    minReplicas: 1
+    maxReplicas: 5
+    targetCPUUtilizationPercentage: 80
+
+  istio:
+    enabled: true
+    gateway:
+      enabled: false
+    virtualservice:
+      enabled: true
+      host: '{{ tpl .Values.global.partnerApiHostname $ }}'
+      gateway: internal
+      destination: '{{ .Release.Name }}-partner-api'
+      destinationPort: 80
+      prefix: /
+      rewriteUri: ""
+
+  podSecurityContext:
+    enabled: true
+    runAsNonRoot: true
+    runAsUser: 1001
+    fsGroup: 1001
+    seccompProfile:
+      type: RuntimeDefault
+
+  containerSecurityContext:
+    enabled: true
+    runAsNonRoot: true
+    runAsUser: 1001
+    allowPrivilegeEscalation: false
+    capabilities:
+      drop: ["ALL"]
+    readOnlyRootFilesystem: false
+
+  startupProbe:
+    enabled: true
+    httpGet:
+      path: /ping
+      port: http
+    initialDelaySeconds: 10
+    periodSeconds: 5
+    failureThreshold: 30
+  livenessProbe:
+    enabled: true
+    httpGet:
+      path: /ping
+      port: http
+    periodSeconds: 20
+  readinessProbe:
+    enabled: true
+    httpGet:
+      path: /ping
+      port: http
+    periodSeconds: 20
+
+  postgresCheckerInit:
+    enabled: true
+    image:
+      registry: docker.io
+      repository: bitnami/postgresql
+      tag: 15.4.0-debian-11-r45
+      pullPolicy: IfNotPresent
+    command:
+      - bash
+      - -ec
+    args:
+      - 'until PGPASSWORD="${IBR_DB_PASSWORD}" psql -h "${IBR_DB_HOSTNAME}" -p "${IBR_DB_PORT:-5432}" -U "${IBR_DB_USERNAME}" -d "${IBR_DB_DBNAME}" -c "select 1" >/dev/null 2>&1; do echo "waiting for db..."; sleep 3; done'
+    containerSecurityContext:
+      enabled: false
+
+  envVars:
+    IBR_OPENAPI_TITLE: OpenG2P IBR Partner API
+    IBR_APP_HOST: 0.0.0.0
+    IBR_APP_PORT: '{{ .Values.containerPort }}'
+    IBR_NO_OF_WORKERS: "2"
+    IBR_API_AUDIENCE: '{{ .Values.apiAudience }}'
+    IBR_PARTNER_AUTH_ENABLED: "false"
+    IBR_DB_HOSTNAME: '{{ .Values.global.postgresqlHost }}'
+    IBR_DB_PORT: '{{ .Values.global.ibrDBPort }}'
+    IBR_DB_DBNAME: '{{ tpl .Values.global.ibrDB $ }}'
+    IBR_DB_USERNAME: '{{ tpl .Values.global.ibrDBUser $ }}'
+    IBR_DB_POOL_SIZE: '{{ .Values.global.dbPoolSize }}'
+    IBR_DB_POOL_MAX_OVERFLOW: '{{ .Values.global.dbPoolMaxOverflow }}'
+    IBR_DB_POOL_PRE_PING: '{{ .Values.global.dbPoolPrePing }}'
+    IBR_DB_POOL_RECYCLE: '{{ .Values.global.dbPoolRecycle }}'
+    IBR_PARTNER_MGMT_API_URL: '{{ .Values.global.partnerManagementApiUrl }}'
+    IBR_ENROLLED_STATUSES: active,reinstated
+
+  envVarsFrom:
+    IBR_DB_PASSWORD:
+      secretKeyRef:
+        name: '{{ tpl .Values.global.ibrDBSecret $ }}'
+        key: '{{ tpl .Values.global.ibrDBUserPasswordKey $ }}'
+
+  resources: {}
+  podLabels: {}
+  commonLabels: {}
+  commonAnnotations: {}
+
+# ============================ staff-api ============================
+staffApi:
+  enabled: true
+  nameOverride: staff-api
+  apiAudience: staff
+
+  replicaCount: 1
+  containerPort: 8000
+
+  image:
+    repository: openg2p/openg2p-ibr-api
+    tag: develop
+    pullPolicy: Always
+
+  serviceAccount:
+    create: true
+    name: ""
+
+  service:
+    type: ClusterIP
+    port: 80
+
+  autoscaling:
+    enabled: false
+    minReplicas: 1
+    maxReplicas: 5
+    targetCPUUtilizationPercentage: 80
+
+  istio:
+    enabled: true
+    gateway:
+      enabled: false
+    virtualservice:
+      enabled: true
+      host: '{{ tpl .Values.global.staffApiHostname $ }}'
+      gateway: internal
+      destination: '{{ .Release.Name }}-staff-api'
+      destinationPort: 80
+      prefix: /
+      rewriteUri: ""
+
+  podSecurityContext:
+    enabled: true
+    runAsNonRoot: true
+    runAsUser: 1001
+    fsGroup: 1001
+    seccompProfile:
+      type: RuntimeDefault
+
+  containerSecurityContext:
+    enabled: true
+    runAsNonRoot: true
+    runAsUser: 1001
+    allowPrivilegeEscalation: false
+    capabilities:
+      drop: ["ALL"]
+    readOnlyRootFilesystem: false
+
+  startupProbe:
+    enabled: true
+    httpGet:
+      path: /ping
+      port: http
+    initialDelaySeconds: 10
+    periodSeconds: 5
+    failureThreshold: 30
+  livenessProbe:
+    enabled: true
+    httpGet:
+      path: /ping
+      port: http
+    periodSeconds: 20
+  readinessProbe:
+    enabled: true
+    httpGet:
+      path: /ping
+      port: http
+    periodSeconds: 20
+
+  postgresCheckerInit:
+    enabled: true
+    image:
+      registry: docker.io
+      repository: bitnami/postgresql
+      tag: 15.4.0-debian-11-r45
+      pullPolicy: IfNotPresent
+    command:
+      - bash
+      - -ec
+    args:
+      - 'until PGPASSWORD="${IBR_DB_PASSWORD}" psql -h "${IBR_DB_HOSTNAME}" -p "${IBR_DB_PORT:-5432}" -U "${IBR_DB_USERNAME}" -d "${IBR_DB_DBNAME}" -c "select 1" >/dev/null 2>&1; do echo "waiting for db..."; sleep 3; done'
+    containerSecurityContext:
+      enabled: false
+
+  # Staff Keycloak auth — wire JwtBearerAuth in a later phase; defaults off for Phase 1.
+  authEnabled: "false"
+
+  envVars:
+    IBR_OPENAPI_TITLE: OpenG2P IBR Staff API
+    IBR_APP_HOST: 0.0.0.0
+    IBR_APP_PORT: '{{ .Values.containerPort }}'
+    IBR_NO_OF_WORKERS: "2"
+    IBR_API_AUDIENCE: '{{ .Values.apiAudience }}'
+    IBR_PARTNER_AUTH_ENABLED: "false"
+    IBR_DB_HOSTNAME: '{{ .Values.global.postgresqlHost }}'
+    IBR_DB_PORT: '{{ .Values.global.ibrDBPort }}'
+    IBR_DB_DBNAME: '{{ tpl .Values.global.ibrDB $ }}'
+    IBR_DB_USERNAME: '{{ tpl .Values.global.ibrDBUser $ }}'
+    IBR_DB_POOL_SIZE: '{{ .Values.global.dbPoolSize }}'
+    IBR_DB_POOL_MAX_OVERFLOW: '{{ .Values.global.dbPoolMaxOverflow }}'
+    IBR_DB_POOL_PRE_PING: '{{ .Values.global.dbPoolPrePing }}'
+    IBR_DB_POOL_RECYCLE: '{{ .Values.global.dbPoolRecycle }}'
+    IBR_AUTH_ENABLED: '{{ .Values.authEnabled }}'
+    IBR_AUTH_DEFAULT_ISSUERS: '["{{ tpl .Values.global.keycloakIssuerUrl $ }}"]'
+    IBR_AUTH_DEFAULT_JWKS_URLS: '["{{ tpl .Values.global.keycloakIssuerUrl $ }}/protocol/openid-connect/certs"]'
+    IBR_AUTH_ADMIN_ROLE: '{{ .Values.global.authAdminRole }}'
+    IBR_AUTH_ADMIN_CLIENT_ID: '{{ tpl .Values.global.authClientId $ }}'
+    IBR_ENROLLED_STATUSES: active,reinstated
+
+  envVarsFrom:
+    IBR_DB_PASSWORD:
+      secretKeyRef:
+        name: '{{ tpl .Values.global.ibrDBSecret $ }}'
+        key: '{{ tpl .Values.global.ibrDBUserPasswordKey $ }}'
+
+  resources: {}
+  podLabels: {}
+  commonLabels: {}
+  commonAnnotations: {}

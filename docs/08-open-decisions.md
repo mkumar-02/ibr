@@ -25,9 +25,9 @@ Resolve these before Phase 1 implementation. Record the chosen option and date i
 | Cross-programme single ledger | A, A′, B, B+ (not C) |
 | DCI clarity | A, A′, B, B+ (not C) |
 
-**Straw-man for debate:** B+ (with B2 library reuse). **Not decided.**
-
-**Status:** Open — see [10-architecture-options.md](10-architecture-options.md).
+**Status:** **Decided — B+** (2026-11-26).  
+Standalone IBR service is SoR; FR/NSR/DR consume via `openg2p-ibr-client` (read). Other options remain in [Architecture options](10-architecture-options.md).  
+Follow-up: adopt OpenG2P FastAPI Common / partner-auth (B2) when integrating with Partner Management.
 
 ---
 
@@ -120,10 +120,10 @@ Depends partly on Decision 0.
 | Option | Notes |
 |---|---|
 | **A. This repo = Registry manifestation** (`ibr-extension` + Helm) | Matches Decision 0 = A / A′ |
-| **B. This repo = standalone IBR service** (+ optional `ibr-client`) | Matches Decision 0 = B / B+ |
+| **B. This repo = standalone IBR platform service** (`backend/` + `client/` + `docker/` + Helm) | Matches Decision 0 = B+; same layout as CM/PM |
 | C. GitLab under `openg2p/…` when productised | Likely eventual org home |
 
-**Status:** Open — blocked on Decision 0.
+**Status:** **Decided — B** (OpenG2P platform-service layout in this repo).
 
 ---
 
@@ -143,7 +143,7 @@ Depends partly on Decision 0.
 
 | ID | Decision | Choice | Date | Decided by |
 |---|---|---|---|---|
-| 0 | Product shape | — | — | — |
+| 0 | Product shape | **B+** | 2026-11-26 | Team (docs kickoff) |
 | 1 | Deployment topology | — | — | — |
 | 2 | Assistance unit keys | — | — | — |
 | 3 | Phase 1 publishers | — | — | — |
@@ -151,7 +151,7 @@ Depends partly on Decision 0.
 | 5 | `/enrolled` yes policy | — | — | — |
 | 6 | Programme catalogue | — | — | — |
 | 7 | Write-path governance | — | — | — |
-| 8 | Repo / packaging | — | — | — |
+| 8 | Repo / packaging | **B** (this repo = service + client) | 2026-11-26 | Team (docs kickoff) |
 | 9 | Registry consume mode | — | — | — |
 
 When decided, fill the row and mark the section **Status: Decided**.

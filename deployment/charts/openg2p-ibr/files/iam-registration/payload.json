@@ -1,0 +1,31 @@
+{
+  "application_mnemonic": "__APPLICATION_MNEMONIC__",
+  "application_url": "__APPLICATION_URL__",
+  "application_description": "__APPLICATION_DESCRIPTION__",
+  "width": 80,
+  "order": 20,
+  "active": true,
+  "permissions": [
+    {
+      "permission_mnemonic": "ibr:enrolments:read",
+      "permission_description": "View beneficiary enrolments and benefits",
+      "active": true
+    },
+    {
+      "permission_mnemonic": "ibr:enrolments:admin",
+      "permission_description": "Administer IBR enrolment data",
+      "active": true
+    }
+  ],
+  "roles": [
+    {
+      "role_mnemonic": "IBR_ADMIN",
+      "role_description": "Integrated Beneficiary Registry administrator",
+      "active": true,
+      "permissions": [
+        "ibr:enrolments:read",
+        "ibr:enrolments:admin"
+      ]
+    }
+  ]
+}

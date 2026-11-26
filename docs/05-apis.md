@@ -6,7 +6,42 @@ IBR’s external API surface follows DCI common methods plus IBR-specific endpoi
 - [spdci/standards](https://github.com/spdci/standards) (`ibr_api_v1.0.0.yaml` when published in release/src)
 - [spdci/schemas `extensions/ibr/v1`](https://github.com/spdci/schemas/tree/main/extensions/ibr/v1)
 
-OpenG2P implements these on an IBR-facing Partner/API surface. Packaging depends on [Decision 0](08-open-decisions.md#0-product-shape-where-ibr-lives): Registry Partner API runtime (A/A′) or standalone IBR service routes (B/B+), optionally reusing registry-platform DCI libraries.
+**Decision 0 = B+:** implemented as an OpenG2P platform service (`backend/`, package `openg2p_ibr` on `openg2p-fastapi-common`) under prefix `/ibr/v1`. Registry extensions read via `openg2p-ibr-client`. Partner JWS via Partner Management is a follow-up (auth currently optional/off for local Phase 1).
+
+## OpenG2P payload envelope
+
+Staff and partner IBR routes use the same G2P envelope as registry-platform (from `openg2p-fastapi-common`):
+
+```json
+{
+  "request_header": {
+    "sender_app_mnemonic": "pbms",
+    "sender_app_url": "https://pbms.example",
+    "request_id": "uuid",
+    "request_timestamp": "2026-11-26T10:00:00"
+  },
+  "request_body": {
+    "request_payload": { }
+  }
+}
+```
+
+```json
+{
+  "response_header": {
+    "request_id": "uuid",
+    "response_status": "SUCCESS",
+    "response_error_code": "",
+    "response_error_message": "",
+    "response_timestamp": "2026-11-26T10:00:01"
+  },
+  "response_body": {
+    "response_payload": { }
+  }
+}
+```
+
+Domain fields live only under `request_payload` / `response_payload` (snake_case).
 
 ## Endpoints IBR implements
 
@@ -14,21 +49,16 @@ OpenG2P implements these on an IBR-facing Partner/API surface. Packaging depends
 
 | | |
 |---|---|
-| Path | `POST /enrollment/updates` |
+| Path | `POST /ibr/v1/enrollment/updates` |
 | Implemented by | IBR |
 | Called by | SP-MIS / PBMS |
 | Purpose | Receive enrolment updates and benefit publications |
 
 **Supports:** PRS.IBR.02 (benefits), PRS.IBR.03 (status changes).
 
-**Payload (conceptual):** DCI `Beneficiary` objects including:
+**`request_payload`:** `{ "items": [ EnrolmentUpdateItem, ... ] }` where each item includes identifier, programme, enrolment status/dates, and optional `benefits[]`.
 
-- assistance unit / group / member
-- `programme_identifier`
-- `enrolment_date`, `enrolment_status`, `status_change_date`
-- `benefits[]` (type, amount, currency, date, quantity, description)
-
-**Response:** acknowledgement of receipt (success / partial / error per DCI common patterns).
+**`response_payload`:** `{ "accepted", "failed", "errors" }`.
 
 **OpenG2P notes:**
 
@@ -43,23 +73,22 @@ OpenG2P implements these on an IBR-facing Partner/API surface. Packaging depends
 
 | | |
 |---|---|
-| Path | `POST /enrolled` |
+| Path | `POST /ibr/v1/enrolled` |
 | Implemented by | IBR |
 | Called by | SP-MIS / PBMS |
 | Purpose | Answer whether a subject is enrolled in a specific programme |
 
 **Supports:** PRS.IBR.01.
 
-**Request (conceptual):** subject identifier(s) + programme code (+ optional as-of date).
+**`request_payload`:** `{ "items": [ { identifier_type, identifier_value, programme_code }, ... ] }`
 
-**Response:** yes / no only.
+**`response_payload`:** `{ "results": [ { ..., "enrolled": true|false }, ... ] }`
 
 **OpenG2P notes:**
 
 - Define which statuses count as “enrolled” (default proposal: `Active` and `Reinstated`; confirm in [open decisions](08-open-decisions.md))
 - Support batch checks for eligibility list generation
 - Log requester partner id for audit without storing unnecessary PII in logs
-
 ---
 
 ### API.COM.01 — SYN / ASY Search
@@ -107,15 +136,14 @@ IBR does **not** call PBMS to pull benefits in the baseline design; PBMS **pushe
 
 ## Staff and Beneficiary portals
 
-Not part of the DCI standard, but expected product surfaces:
+Not part of the DCI standard, but expected product surfaces. Staff routes follow registry-platform conventions (POST + G2P envelope):
 
-| API | Audience | Initial scope |
+| Path | Audience | Initial scope |
 |---|---|---|
-| Staff Portal API | Programme / registry staff | Search beneficiary, list enrolments, benefit history, overlap views |
-| Beneficiary Portal API | Residents | Own enrolments and benefits (later phase; consent-aware) |
+| `POST /ibr/v1/get_beneficiary_enrolments` | Programme / registry staff | `request_payload`: `{identifier_type, identifier_value}` → enrolments + benefits |
+| Beneficiary Portal API (later) | Residents | Own enrolments and benefits; consent-aware |
 
 These reuse Registry staff / bene portal patterns; they are not substitutes for the Partner DCI APIs.
-
 ---
 
 ## Error handling

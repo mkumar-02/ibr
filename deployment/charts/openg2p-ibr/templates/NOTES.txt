@@ -1,0 +1,6 @@
+OpenG2P Integrated Beneficiary Registry
+
+Partner API: https://{{ tpl .Values.global.partnerApiHostname . }}
+Staff API:   https://{{ tpl .Values.global.staffApiHostname . }}
+
+Same image for both; audience is set via IBR_API_AUDIENCE.

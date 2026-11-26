@@ -1,0 +1,33 @@
+apiVersion: v2
+name: openg2p-ibr
+description: Helm chart for the OpenG2P Integrated Beneficiary Registry (partner + staff APIs)
+type: application
+# Static placeholder — helm-publish overrides at package time:
+#   develop -> 0.0.0-develop.<run-number>
+#   N.N     -> N.N.0-develop.<run-number>
+#   N.N.N   -> N.N.N
+version: 0.0.0-develop
+appVersion: "develop"
+dependencies:
+  - name: common
+    repository: https://openg2p.github.io/openg2p-helm
+    version: 2.30.0
+  - name: postgres-init
+    version: 1.2.0
+    repository: https://openg2p.github.io/openg2p-helm
+    condition: postgres-init.enabled
+  - name: keycloak-init
+    version: 0.0.0-develop.61
+    repository: https://openg2p.github.io/openg2p-helm
+    condition: keycloak-init.enabled
+icon: https://openg2p.github.io/openg2p-helm/openg2p-logo.png
+keywords:
+  - ibr
+  - integrated-beneficiary-registry
+  - openg2p
+maintainers:
+  - email: info@openg2p.org
+    name: OpenG2P
+annotations:
+  catalog.cattle.io/display-name: "OpenG2P Integrated Beneficiary Registry"
+  openg2p.org/add-to-rancher: ""

@@ -1,0 +1,84 @@
+questions:
+- variable: global.partnerApiHostname
+  description: Hostname for the IBR partner API (PBMS / SP-MIS publish + /enrolled)
+  type: string
+  label: Partner API Hostname
+  group: General
+- variable: global.staffApiHostname
+  description: Hostname for the IBR staff API (registry / staff read)
+  type: string
+  label: Staff API Hostname
+  group: General
+- variable: partnerApi.enabled
+  description: Install the partner API (write path + enrolment check)
+  type: boolean
+  default: true
+  label: Partner API
+  group: General
+- variable: staffApi.enabled
+  description: Install the staff API (enrolments/benefits read)
+  type: boolean
+  default: true
+  label: Staff API
+  group: General
+- variable: postgres-init.enabled
+  description: Run postgres-init to create the IBR database and user
+  type: boolean
+  default: true
+  label: Postgres Init
+  group: General
+- variable: keycloak-init.enabled
+  description: Run keycloak-init to create the staff OIDC client and IBR_ADMIN role
+  type: boolean
+  default: true
+  label: Keycloak Init
+  group: General
+
+- variable: global.keycloakBaseUrl
+  description: Keycloak base URL (issuer / JWKS for staff tokens)
+  type: string
+  label: Keycloak Base URL
+  group: Authentication
+- variable: global.keycloakRealm
+  description: Keycloak realm for staff tokens
+  type: string
+  default: staff
+  label: Keycloak Realm
+  group: Authentication
+- variable: staffApi.authEnabled
+  description: Enforce Keycloak JWT on the staff API (Phase 1 default false)
+  type: string
+  default: "false"
+  label: Staff API Auth Enabled
+  group: Authentication
+
+- variable: global.postgresqlHost
+  description: Shared Postgres host (commons)
+  type: string
+  default: commons-postgresql
+  label: PostgreSQL Host
+  group: Database
+- variable: partnerApi.image.tag
+  description: Container image tag for partner API
+  type: string
+  default: develop
+  label: Partner API Image Tag
+  group: Images
+- variable: staffApi.image.tag
+  description: Container image tag for staff API
+  type: string
+  default: develop
+  label: Staff API Image Tag
+  group: Images
+
+- variable: global.partnerManagementApiUrl
+  description: Partner Management partner-api URL (for future partner JWS verify)
+  type: string
+  label: Partner Management API URL
+  group: Integrations
+- variable: iamRegister.enabled
+  description: Register IBR tile in IAM staff portal
+  type: boolean
+  default: false
+  label: IAM Register
+  group: Integrations

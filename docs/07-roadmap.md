@@ -13,11 +13,12 @@ Aligned with OpenG2P platform roadmap: **finish DCI IBR work in 2026**.
 - [x] Domain model mapped to DCI objects
 - [x] Process mapping PRS.IBR.01–04
 - [x] API and integration contracts
-- [ ] Lock [Decision 0](08-open-decisions.md#0-product-shape-where-ibr-lives) and remaining open decisions
+- [x] Lock [Decision 0](08-open-decisions.md#0-product-shape-where-ibr-lives) as **B+**
+- [ ] Lock remaining open decisions (1–7, 9)
 - [ ] Pin DCI schema / OpenAPI commit SHAs used as normative input
 - [ ] Stakeholder review (product, registry, PBMS, country implementers)
 
-**Exit:** Decision 0 closed; Phase 1 scaffold matches the chosen option (manifestation **or** standalone service ± registry client).
+**Exit:** Decision 0 closed — Phase 1 scaffolds `service/` + `client/`.
 
 ---
 
@@ -25,17 +26,22 @@ Aligned with OpenG2P platform roadmap: **finish DCI IBR work in 2026**.
 
 **Goal:** IBR can receive and store enrolments and benefits from PBMS.
 
-Deliverables (adjust packaging to Decision 0):
+Deliverables (B+):
 
-- Service or manifestation skeleton + deployables
-- Domain tables: Beneficiary, Programme, Enrolment, Benefit (+ Group/Member as needed)
-- `POST /enrollment/updates`
-- Idempotent ingest + acknowledgement
-- PBMS publisher adapter (minimum: one programme cycle → IBR)
-- Basic read of ingested records (IBR UI and/or API)
-- If **B+:** stub `ibr-client` + one registry panel (e.g. NSR) reading by UIN
+- [x] Platform-service layout (`backend/` + `docker/` + `deployment/`) on `openg2p-fastapi-common`
+- [x] Domain tables: Beneficiary, Programme, Enrolment, Benefit
+- [x] `POST /ibr/v1/enrollment/updates`
+- [x] Idempotent benefit ingest + acknowledgement
+- [x] `GET /ibr/v1/beneficiaries/{id}/enrolments` (registry/staff read)
+- [x] `openg2p-ibr-client` stub for FR/NSR/DR
+- [x] Helm chart (partner-api + staff-api, postgres-init, keycloak-init, optional IAM register)
+- [ ] Helm publish workflow + Rancher catalog entry
+- [ ] Group/Member assistance units
+- [ ] PBMS publisher adapter (minimum: one programme cycle → IBR)
+- [ ] First registry panel (e.g. NSR) wiring `ibr-client`
+- [ ] Partner auth via Partner Management
 
-**Exit:** A completed PBMS disbursement cycle appears correctly in IBR; re-publish does not duplicate.
+**Exit:** A completed PBMS disbursement cycle appears correctly in IBR; re-publish does not duplicate; one registry can display enrolments.
 
 ---
 

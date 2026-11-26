@@ -1,0 +1,38 @@
+services:
+  db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: ibr_db
+      POSTGRES_USER: ibr
+      POSTGRES_PASSWORD: ibr
+    ports:
+      - "5432:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ibr -d ibr_db"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  backend:
+    build:
+      context: .
+      dockerfile: docker/ibr-api/Dockerfile
+    ports:
+      - "8000:8000"
+    environment:
+      IBR_DB_HOSTNAME: db
+      IBR_DB_PORT: "5432"
+      IBR_DB_USERNAME: ibr
+      IBR_DB_PASSWORD: ibr
+      IBR_DB_DBNAME: ibr_db
+      IBR_API_AUDIENCE: all
+      IBR_PARTNER_AUTH_ENABLED: "false"
+      IBR_NO_OF_WORKERS: "2"
+    depends_on:
+      db:
+        condition: service_healthy
+
+volumes:
+  pgdata:

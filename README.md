@@ -1,43 +1,61 @@
 # OpenG2P Integrated Beneficiary Registry (IBR)
 
-Cross-programme view of who is enrolled where, and what benefits they have received.
+Cross-programme ledger of who is enrolled where, and what benefits they have received.
 
-OpenG2P already provides strong **Social Registries** (NSR, Farmer, Disability, and others) and **PBMS** for programme operations. What is missing is a system that answers:
+**Product shape: B+** — standalone OpenG2P platform service is the system of record; Social Registry manifestations (NSR, Farmer, Disability, …) **read** it via `openg2p-ibr-client`. PBMS / SP-MIS **write** enrolments and benefits.
 
-- How many programmes is this beneficiary enrolled in?
-- What benefits have they received, from which programme, and when?
-- Is there unintended overlap or duplication across programmes?
-- What is coverage across target groups and regions?
+Aligned with [DCI IBR v1.0.0](https://standards.spdci.org/standards/dci-standards/wip-integrated-beneficiary-registry-v1.0.0). Other architecture options remain in [docs/10-architecture-options.md](docs/10-architecture-options.md).
 
-**IBR fills that gap.** It consolidates enrolment and benefit data across programmes so governments can coordinate, monitor, and analyse social protection delivery.
+## Repository layout
 
-This product is designed to align with the [DCI Integrated Beneficiary Registry v1.0.0](https://standards.spdci.org/standards/dci-standards/wip-integrated-beneficiary-registry-v1.0.0) interoperability standards.
+Matches other OpenG2P platform services (Consent Manager, Partner Management, …):
 
-> **Status:** Documentation first. Implementation comes later.
+| Path | Role |
+|---|---|
+| [`backend/`](backend/) | Python API (`openg2p_ibr`) on `openg2p-fastapi-common` |
+| [`client/`](client/) | `openg2p_ibr_client` for FR/NSR/DR extensions |
+| [`docker/ibr-api/`](docker/ibr-api/) | API container image |
+| [`deployment/charts/openg2p-ibr/`](deployment/charts/openg2p-ibr/) | Helm chart (partner-api + staff-api) |
+| [`docs/`](docs/) | Product, DCI, and decision docs |
+| `docker-compose.yml` | Local Postgres + API |
+
+## Quick start
+
+```bash
+docker compose up --build
+# API: http://localhost:8000/docs
+# Health: GET /ping
+```
+
+Local (editable) develop:
+
+```bash
+python3 -m venv .venv && source .venv/bin/activate
+pip install -e "../openg2p-fastapi-common/openg2p-fastapi-common"   # or from git
+pip install -e "./backend[test]" -e "./client[dev]"
+pytest backend/tests client/tests
+```
 
 ## Documentation
 
 | Document | Description |
 |---|---|
-| [Overview](docs/01-overview.md) | Problem, scope, and how IBR differs from Social Registry and PBMS |
-| [Architecture](docs/02-architecture.md) | Shared system context and data flows |
-| [Architecture options](docs/10-architecture-options.md) | **Decision brief** — A / A′ / B / B+ / C |
-| [Domain model](docs/03-domain-model.md) | Registers, supporting tables, and DCI data objects |
-| [DCI processes](docs/04-dci-processes.md) | PRS.IBR.01–04 use cases and OpenG2P mapping |
-| [APIs](docs/05-apis.md) | DCI endpoints IBR exposes and consumes |
-| [Integration](docs/06-integration.md) | PBMS publisher, registries as clients, partners |
-| [Roadmap](docs/07-roadmap.md) | Phased delivery plan |
-| [Open decisions](docs/08-open-decisions.md) | Choices to lock before implementation |
-| [Glossary](docs/09-glossary.md) | Terms and acronyms |
-
-**Next step for the team:** review [Architecture options](docs/10-architecture-options.md) and lock [Decision 0](docs/08-open-decisions.md#0-product-shape-where-ibr-lives).
+| [Overview](docs/01-overview.md) | Problem and scope |
+| [Architecture (B+)](docs/02-architecture.md) | Chosen shape and flows |
+| [Architecture options](docs/10-architecture-options.md) | A / A′ / B / B+ / C retained |
+| [Domain model](docs/03-domain-model.md) | Entities |
+| [DCI processes](docs/04-dci-processes.md) | PRS.IBR.01–04 |
+| [APIs](docs/05-apis.md) | Endpoints |
+| [Integration](docs/06-integration.md) | PBMS + registry clients |
+| [Roadmap](docs/07-roadmap.md) | Phases |
+| [Open decisions](docs/08-open-decisions.md) | Decision log |
+| [Glossary](docs/09-glossary.md) | Terms |
 
 ## Spec references
 
 - [DCI IBR v1.0.0 (WIP)](https://standards.spdci.org/standards/dci-standards/wip-integrated-beneficiary-registry-v1.0.0)
-- [DCI IBR schemas](https://github.com/spdci/schemas/tree/main/extensions/ibr/v1)
-- [DCI API standards](https://github.com/spdci/standards)
-- [OpenG2P roadmap (IBR in 2026)](https://docs.openg2p.org/platform/roadmap)
+- [Creating a new platform service](https://docs.openg2p.org/platform/platform-services/creating-a-new-service)
+- [OpenG2P roadmap](https://docs.openg2p.org/platform/roadmap)
 
 ## License
 

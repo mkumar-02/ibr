@@ -1,10 +1,8 @@
 # Architecture options (decision brief)
 
-**Status:** Open — choose one product shape before Phase 1.
+**Status:** Decision recorded — **B+ chosen** (2026-11-26). This brief is retained so A / A′ / B / C stay comparable.
 
-This document captures every option discussed so far. Common facts (DCI processes, domain model, PBMS publish path) stay the same; **where IBR lives and who operates it** differ.
-
-Related: [Architecture](02-architecture.md) (shared context) · [Open decisions](08-open-decisions.md) (Decision 0).
+Implementation follows B+: standalone IBR service as SoR; FR/NSR/DR read via `openg2p-ibr-client`. See [Architecture](02-architecture.md) and [Open decisions](08-open-decisions.md) (Decision 0).
 
 ---
 
@@ -272,15 +270,15 @@ Score 1–5 each; weight what matters for OpenG2P now:
 
 ---
 
-## Straw-man recommendation (not decided)
+## Decision
 
-For debate only:
+**Chosen: B+** (2026-11-26).
 
-> Prefer **B+** (standalone IBR service as SoR, FR/NSR/DR as read clients), implemented with **B2** (reuse Partner/DCI libraries where practical).  
-> Reject **C** as system of record.  
-> Keep **A′** as fallback if the org insists IBR must ship as a Registry manifestation.
-
-**Final choice:** record in [Open decisions — Decision 0](08-open-decisions.md).
+- Standalone IBR service = enrolment/benefit SoR  
+- FR/NSR/DR = read clients (`openg2p-ibr-client`)  
+- Reject **C** as SoR  
+- A / A′ / B remain documented alternatives if product direction changes  
+- Library reuse (B2 / `openg2p-fastapi-common` + partner-auth) is a follow-up hardening step
 
 ---
 
