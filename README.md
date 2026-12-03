@@ -46,7 +46,7 @@ pytest backend/tests client/tests
 | [Domain model](docs/03-domain-model.md) | Entities |
 | [DCI processes](docs/04-dci-processes.md) | PRS.IBR.01–04 |
 | [APIs](docs/05-apis.md) | Endpoints |
-| [Integration](docs/06-integration.md) | PBMS + registry clients |
+| [Integration](docs/06-integration.md) | How registries consume IBR; how PBMS publishes (core vs connectors) |
 | [Roadmap](docs/07-roadmap.md) | Phases |
 | [Open decisions](docs/08-open-decisions.md) | Decision log |
 | [Glossary](docs/09-glossary.md) | Terms |

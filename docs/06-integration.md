@@ -2,6 +2,8 @@
 
 How IBR connects to PBMS, Social Registries, and partner systems.
 
+**Decision 0 = B+:** IBR is a standalone SoR. PBMS **publishes**; registries **read** via `openg2p-ibr-client`. Same or different cluster is irrelevant — only the base URL matters.
+
 ## Integration map
 
 ```
@@ -10,56 +12,159 @@ How IBR connects to PBMS, Social Registries, and partner systems.
 │  NSR / Farmer / DR │         │  other SP-MIS, BI  │
 └─────────┬──────────┘         └─────────▲──────────┘
           │ analysis (IBR.04)            │ search / subscribe
-          │ + staff read (if B+)         │
+          │ + staff read (B+)            │
           ▼                              │
 ┌───────────────────────────────────────────────────┐
 │                        IBR                        │
 │              (enrolment / benefit SoR)            │
+│   partner-api: /enrollment/updates, /enrolled     │
+│   staff-api:   /get_beneficiary_enrolments        │
 └───────────────────────▲───────────────────────────┘
-                        │ /enrollment/updates
-                        │ /enrolled
+                        │ publish (Celery / Bridge-like)
 ┌───────────────────────┴───────────────────────────┐
 │  PBMS (primary SP-MIS)  ·  other SP-MIS publishers│
 └───────────────────────────────────────────────────┘
 ```
 
+Payloads use the OpenG2P G2P envelope (`request_header` / `request_body` → `response_header` / `response_body`). See [APIs](05-apis.md).
+
 How registries attach depends on [Decision 0](08-open-decisions.md#0-product-shape-where-ibr-lives) — see [Architecture options](10-architecture-options.md).
 
-## PBMS → IBR (primary write path)
+---
+
+## How registries should use IBR (B+ consumer)
+
+FR / NSR / DR **consume** IBR; they do not own benefit facts.
+
+### Target flow
+
+```
+Staff UI (registry-platform staff-ui)
+  → Next.js BFF
+    → Registry staff-api (extension)
+      → openg2p-ibr-client
+        → IBR staff-api  POST /ibr/v1/get_beneficiary_enrolments
+```
+
+| Concern | Guidance |
+|---|---|
+| Join key | Person: `foundational_id` / UIN → IBR `identifier_value` (`identifier_type=UIN`). Household: functional id when assistance unit is household. |
+| Client | `openg2p-ibr-client` in the **registry staff-api** (or BFF), not the browser |
+| Deploy | IBR may be same cluster (`http://ibr-staff-api`) or remote (`https://ibr-staff-api.…`) — configure `IBR_BASE_URL` / extension setting |
+| UI | Read-only “Programmes & benefits” panel/card on the subject detail page |
+| Failure | On IBR timeout/5xx show empty / unavailable; registry core flows must still work |
+| SoR | **Do not** add authoritative `programmes` / `benefits` tables in the registry |
+
+PBMS publishes to **IBR only**, not into each registry’s domain tables. A display-only cache in the registry API is optional ([Decision 9](08-open-decisions.md)); it must stay non-authoritative.
+
+### Farmer Registry (`1.2` / [openg2p/farmer-registry](https://github.com/openg2p/farmer-registry))
+
+FR is a thin extension over registry-platform (`REGISTRY_EXTENSION_MODULE=openg2p_registry_farmer_extension`). Staff UI comes from the **platform** image (not forked in the farmer chart by default).
+
+| Layer | Where | What to add |
+|---|---|---|
+| Dependency | `farmer-extension/pyproject.toml` | `openg2p-ibr-client` |
+| Config | `farmer-extension/.../config.py` | `ibr_base_url`, `ibr_enabled` (env prefix `registry_extensions_` → e.g. `REGISTRY_EXTENSIONS_IBR_BASE_URL`) |
+| Service + controller | `farmer-extension` | Resolve farmer by `internal_record_id` → read `foundational_id` → `IBRClient.get_enrolments(...)`; expose e.g. `POST /ibr/get_beneficiary_enrolments` |
+| Wire-up | `farmer-extension/.../app.py` | Register service + `Controller().post_init()` |
+| Helm | `helm/openg2p-farmer-registry/values.yaml` | `registry.staffApi.envVars.REGISTRY_EXTENSIONS_IBR_BASE_URL` |
+| Image | Rebuild `openg2p-farmer-registry-staff-api` | Extension install already in `docker/staff-api/Dockerfile` |
+| UI panel | **registry-platform** `staff-ui` (preferred) | Card/tab next to Change Request / Version History + BFF route to FR staff-api; or fork staff-ui image and override `registry.staffUi.image` |
+
+**NSR / DR:** same pattern in their extension packages + shared staff-ui panel gated by register type.
+
+### Rules
+
+- Registries must **not** copy reference-extension local programme tables as SoR (Option C)
+- Cooperative / membership registers in FR are **not** SP programme enrolments
+- Do not call IBR from the browser (credentials, G2P envelope, Python client)
+
+If Decision 0 were **A / A′ / B**, staff would read IBR via IBR’s own UI/API instead (or as well).
+
+---
+
+## How PBMS should publish to IBR
 
 PBMS is the main OpenG2P **publisher**. IBR never invents benefit facts; it records what SP-MIS reports.
 
+Repos: [openg2p/pbms](https://github.com/openg2p/pbms) (platform) and [openg2p/pbms-connectors](https://github.com/openg2p/pbms-connectors) (registry layer). IBR publish is **Bridge-like outbound**, not a new `target_registry`.
+
+### Core vs connectors
+
+| Repo | IBR responsibility |
+|---|---|
+| **pbms** (platform) | `IbrHelper`, Celery beat/workers, publish status fields, worker config + platform Helm env |
+| **pbms-connectors** | Thin: map farmer/household/… → UIN / `foundational_id` / display name; pass `IBR_BASE_URL` through the installable chart |
+
+Do **not** put the full publisher only in connectors, and do **not** HTTP-post to IBR synchronously from Odoo approve buttons.
+
 ### When to publish
 
-| Event in PBMS | DCI process | Payload focus |
-|---|---|---|
-| Disbursement / delivery cycle completed | PRS.IBR.02 | Beneficiary + benefits |
-| Enrolment activated | PRS.IBR.03 | Status `Active` |
-| Suspension / exit / graduation / death | PRS.IBR.03 | New status + date |
-| Reinstatement / renewal | PRS.IBR.03 | New status + date |
+| Event in PBMS | DCI process | IBR call | Payload focus |
+|---|---|---|---|
+| Enrolment approved (`approved_final_enrolment`) | PRS.IBR.03 | `POST /ibr/v1/enrollment/updates` | Status `active` (+ identifiers, programme) |
+| Disbursement / delivery cycle (batch) completed | PRS.IBR.02 | same | `benefits[]` |
+| Suspension / exit / graduation / death | PRS.IBR.03 | same | New status + date |
+| Reinstatement / renewal | PRS.IBR.03 | same | New status + date |
+| (Optional) eligibility needs other-programme membership | PRS.IBR.01 | `POST /ibr/v1/enrolled` | Batch yes/no |
 
-### Suggested PBMS-side components (future implementation)
+Target IBR **partner-api** (same or remote cluster — configure base URL).
 
-1. **IBR publisher adapter** — maps PBMS enrolment + disbursement rows → DCI `Beneficiary` JSON-LD
-2. **Outbox / bg-task** — reliable delivery with retries
-3. **Correlation ids** — `external_enrolment_id`, `external_benefit_id` (e.g. disbursement line id)
-4. **Programme code registry** — shared codes between PBMS programme config and IBR Programme catalogue
+### Recommended shape in pbms core
 
-### Configuration PBMS needs
+Mirror G2P Bridge under Celery workers:
 
-- IBR Partner API base URL
-- Partner credentials / signing keys
-- Programme code mapping
-- Which terminal disbursement states trigger publish
-- Which enrolment statuses map to CD.IBR.01
+1. **Helper** — `core/.../helpers/ibr_helper.py` (next to `g2p_bridge_helper.py`)
+   - `publish_enrollment_updates(items)` → partner `/ibr/v1/enrollment/updates`
+   - `check_enrolled(items)` → partner `/ibr/v1/enrolled` (optional)
+   - G2P envelope; `source_system` e.g. `pbms`
+2. **Config** — workers Settings (`env_prefix=bg_task_celery_workers_`):
+   - `ibr_base_url` → `BG_TASK_CELERY_WORKERS_IBR_BASE_URL`
+   - `ibr_enabled`, `ibr_source_system`
+3. **Status columns** (recommended) on beneficiary list — e.g. `ibr_enrolment_publish_status`, `ibr_benefit_publish_status` (`pending` / `complete` / `failed`), polled like other bg-task statuses
+4. **Beat + workers**
+   - Enrolment: when list reaches `approved_final_enrolment`, set pending → worker publishes
+   - Benefits: after `disbursement_worker` marks batch complete (prefer cycle-aligned batches), publish benefits
+5. **Correlation ids**
+   - `programme_code` ← `program_mnemonic`
+   - `external_enrolment_id` ← stable key (program + list + registrant)
+   - `external_benefit_id` ← disbursement line id
+   - `identifier_value` ← registry `foundational_id` via adapters
+
+Hook points (illustrative paths in pbms):
+
+- Enrolment flip: `odoo/g2p_pbms/models/beneficiary_list/beneficiary_list.py` (`action_approve_stage`), `bgtask_summary_wizard.py` (`approve_final_enrollment`)
+- Benefit publish: after `core/.../tasks/disbursement_worker.py` sets batch `complete`
+- Optional `/enrolled`: eligibility path in `beneficiary_list_worker` (batch, not per-row chatty)
+
+### pbms-connectors (thin)
+
+- Per-register mapping if core needs a cleaner identifier/display helper
+- Install chart values pass-through, e.g.:
+
+```yaml
+pbms:
+  celeryWorkers:
+    envVars:
+      BG_TASK_CELERY_WORKERS_IBR_BASE_URL: "https://ibr-partner-api.example.org"
+      BG_TASK_CELERY_WORKERS_IBR_ENABLED: "true"
+```
+
+### Configuration checklist
+
+- IBR Partner API base URL (cluster DNS or external host)
+- Enable flag; programme code = PBMS `program_mnemonic`
+- Which terminal disbursement states trigger benefit publish
+- Which enrolment statuses map to CD.IBR.01 / IBR “enrolled” set
+- Partner credentials / signing (when Partner Management auth is on)
 
 ### Failure and replay
 
-- Retries with idempotent keys
-- Dead-letter visibility for operators
+- Retries with idempotent keys (`external_enrolment_id`, `external_benefit_id`)
+- Dead-letter / failed status visible to operators
 - Ability to re-publish a cycle without duplicating benefits
 
-## PBMS → IBR (enrolment check)
+### PBMS → IBR (enrolment check)
 
 During eligibility list generation (or interactive enrolment), PBMS may call `/enrolled` when rules depend on other-programme membership.
 
@@ -68,6 +173,16 @@ During eligibility list generation (or interactive enrolment), PBMS may call `/e
 | Latency | Prefer batch `/enrolled` for list generation, not per-row sync in tight loops |
 | Caching | Short-lived cache optional; status can change — document TTL |
 | Rule DSL | Eligibility rules reference programme codes IBR understands |
+
+### Suggested implementation order (PBMS)
+
+1. Core helper + config + Helm URL (smoke both partner endpoints)
+2. Enrolment publish on `approved_final_enrolment`
+3. Benefit publish after disbursement batch complete
+4. Optional `/enrolled` in eligibility
+5. Connectors: identifier mapping + chart env only
+
+---
 
 ## IBR → Social Registry (analysis)
 
@@ -79,24 +194,7 @@ For PRS.IBR.04:
 
 Do **not** bulk-copy SR socio-economic fields into Beneficiary as a standing store.
 
-## Social Registries → IBR (staff read — Option B+)
-
-If Decision 0 = **B+**, FR / NSR / DR **consume** IBR; they do not own benefit facts.
-
-| Piece | Responsibility |
-|---|---|
-| `openg2p-ibr-client` (proposed) | Shared HTTP client used by registry staff APIs / UI backends |
-| Staff UI panel | “Programmes & benefits” on Individual / Farmer / PWD / Household |
-| Join key | Same UIN / household functional id as IBR |
-| Failure mode | Panel shows unavailable / empty; registry core flows still work |
-
-**Rules:**
-
-- Registries must **not** add authoritative `programmes` / `benefits` tables as SoR
-- PBMS publishes to **IBR only**, not into each registry’s domain tables
-- A display-only cache in the registry API is optional (Decision 9); it must stay non-authoritative
-
-If Decision 0 = **A / A′ / B**, staff read IBR via IBR’s own UI/API instead (or as well).
+---
 
 ## Other SP-MIS → IBR
 
@@ -129,7 +227,7 @@ Access controlled by Partner Management, scopes, and consent where person-level 
 ## Security checklist
 
 - [ ] mTLS or equivalent for Partner API in production profiles
-- [ ] Signed DCI envelopes
+- [ ] Signed envelopes / Partner Management auth when enabled
 - [ ] Least-privilege partner scopes (write updates ≠ full search)
 - [ ] Audit: who published what batch; who queried `/enrolled`
 - [ ] PII minimisation in logs and analytics extracts
@@ -143,3 +241,5 @@ Access controlled by Partner Management, scopes, and consent where person-level 
 | Bidirectional sync of full beneficiary lists PBMS ↔ IBR | Diverges systems of record; use push of facts only |
 | Embedding IBR DB views inside PBMS Odoo | Couples deployables; use APIs |
 | Storing benefit SoR inside FR/NSR/DR | Fragments the ledger; breaks DCI IBR vs SR split (Option C) |
+| Synchronous IBR HTTP from Odoo approve buttons | Use Celery status + worker (same as Bridge) |
+| Treating IBR as a PBMS `target_registry` | IBR is a partner publish target, not a register adapter |

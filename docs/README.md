@@ -1,6 +1,6 @@
 # IBR documentation
 
-Documentation for the OpenG2P Integrated Beneficiary Registry. **No implementation in this phase** — product intent, DCI alignment, options, and delivery plan only.
+Documentation for the OpenG2P Integrated Beneficiary Registry (B+): product intent, DCI alignment, APIs, and how peer products integrate.
 
 ## Reading order
 
@@ -10,8 +10,8 @@ Documentation for the OpenG2P Integrated Beneficiary Registry. **No implementati
 4. [Open decisions](08-open-decisions.md) — Decision 0 = B+; remaining choices
 5. [Domain model](03-domain-model.md) — what we store
 6. [DCI processes](04-dci-processes.md) — interoperability use cases
-7. [APIs](05-apis.md) — endpoints
-8. [Integration](06-integration.md) — PBMS, registries as clients, partners
+7. [APIs](05-apis.md) — endpoints + G2P envelope
+8. [Integration](06-integration.md) — **how registries consume** and **how PBMS publishes**
 9. [Roadmap](07-roadmap.md) — phases
 10. [Glossary](09-glossary.md) — terms
 
@@ -20,6 +20,6 @@ Documentation for the OpenG2P Integrated Beneficiary Registry. **No implementati
 - [DCI IBR v1.0.0](https://standards.spdci.org/standards/dci-standards/wip-integrated-beneficiary-registry-v1.0.0)
 - [DCI IBR schemas](https://github.com/spdci/schemas/tree/main/extensions/ibr/v1)
 - [DCI API standards repo](https://github.com/spdci/standards)
-- [OpenG2P Registry](https://docs.openg2p.org/products/registry)
-- [OpenG2P PBMS](https://docs.openg2p.org/products/pbms)
+- [OpenG2P Farmer Registry](https://github.com/openg2p/farmer-registry)
+- [OpenG2P PBMS](https://github.com/openg2p/pbms) · [PBMS connectors](https://github.com/openg2p/pbms-connectors)
 - [OpenG2P roadmap](https://docs.openg2p.org/platform/roadmap)

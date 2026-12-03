@@ -32,13 +32,15 @@ Deliverables (B+):
 - [x] Domain tables: Beneficiary, Programme, Enrolment, Benefit
 - [x] `POST /ibr/v1/enrollment/updates`
 - [x] Idempotent benefit ingest + acknowledgement
-- [x] `GET /ibr/v1/beneficiaries/{id}/enrolments` (registry/staff read)
-- [x] `openg2p-ibr-client` stub for FR/NSR/DR
+- [x] `POST /ibr/v1/get_beneficiary_enrolments` (registry/staff read, G2P envelope)
+- [x] `openg2p-ibr-client` for FR/NSR/DR
 - [x] Helm chart (partner-api + staff-api, postgres-init, keycloak-init, optional IAM register)
+- [x] Integration guide: registry consumer + PBMS publisher ([06-integration](06-integration.md))
 - [ ] Helm publish workflow + Rancher catalog entry
 - [ ] Group/Member assistance units
-- [ ] PBMS publisher adapter (minimum: one programme cycle → IBR)
-- [ ] First registry panel (e.g. NSR) wiring `ibr-client`
+- [ ] PBMS core publisher (Celery helper + enrolment/benefit workers; Bridge pattern)
+- [ ] pbms-connectors chart env + identifier mapping only
+- [ ] First registry panel (e.g. Farmer Registry `1.2` extension + staff-ui card)
 - [ ] Partner auth via Partner Management
 
 **Exit:** A completed PBMS disbursement cycle appears correctly in IBR; re-publish does not duplicate; one registry can display enrolments.
