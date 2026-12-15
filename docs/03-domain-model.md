@@ -1,13 +1,14 @@
 # Domain model
 
-IBR’s domain model maps DCI data objects onto durable entities (Beneficiary, Programme, Enrolment, Benefit, …). Field lists below are the **product intent**.
+IBR’s domain model maps DCI data objects onto durable entities (Beneficiary, Programme, Enrolment, Benefit, …). Field lists below are the **logical facts** implementations may store.
 
-How those entities are packaged depends on [Decision 0](08-open-decisions.md#0-product-shape-where-ibr-lives):
+**Product shape: Interface (I).** The platform `IbrInterface` holds **no** data. Persistence lives in whichever registry implements the interface:
 
-- **A / A′** — Registry Gen2 registers/tables (`G2PRegister`, …)
-- **B / B+** — service-owned tables (may still mirror the same logical model)
+- **Pattern S** — dedicated IBR manifestation tables/registers  
+- **Pattern E** — tables/sections inside FR / NSR / DR / Worker / …  
+- Logical model should stay aligned so PBMS DTOs and UI panels stay portable  
 
-Exact column names are finalised at implementation.
+Exact column names are finalised per implementation.
 
 ## Principles
 

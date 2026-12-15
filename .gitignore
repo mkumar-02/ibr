@@ -1,4 +1,4 @@
-# ─── Secrets / environment ─────────────────────────────────────────────────
+# Secrets / environment
 .env
 .env.*
 *.env
@@ -8,7 +8,7 @@
 *.key
 secrets/
 
-# ─── Python ────────────────────────────────────────────────────────────────
+# Python
 __pycache__/
 *.py[cod]
 *$py.class
@@ -18,16 +18,10 @@ __pycache__/
 build/
 dist/
 wheels/
-.installed.cfg
-develop-eggs/
-pip-wheel-metadata/
-
 .venv/
 venv/
 env/
 ENV/
-backend/.venv/
-client/.venv/
 
 .pytest_cache/
 .mypy_cache/
@@ -35,17 +29,8 @@ client/.venv/
 .coverage
 .coverage.*
 htmlcov/
-coverage.xml
-.tox/
 
-# Local DBs / runtime
-*.db
-backend/tests/_test_ibr.db
 *.log
-
-# Helm chart dependencies (fetched by `helm dep up` in CI)
-deployment/charts/*/charts/
-deployment/charts/*/Chart.lock
 
 # IDE / OS
 .idea/

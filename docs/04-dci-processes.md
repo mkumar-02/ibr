@@ -31,7 +31,7 @@ SP-MIS needs to know whether a potential beneficiary (person or household) is cu
 | Actor | System |
 |---|---|
 | Requester | PBMS eligibility stage (or another SP-MIS Partner client) |
-| Responder | IBR Partner API `POST /enrolled` (API.IBR.02) |
+| Responder | `IbrInterface.check_enrolled` via registry IBR HTTP (`POST …/enrolled`) — shared instance (Pattern S) or owning registry (Pattern E) |
 
 ### Examples (from DCI)
 
@@ -66,7 +66,7 @@ After benefits are provided (monthly, quarterly, ad hoc, …), SP-MIS publishes 
 | Actor | System |
 |---|---|
 | Publisher | PBMS after disbursement cycle completion (Celery / Bridge success) |
-| Receiver | IBR `POST /enrollment/updates` (API.IBR.01) with benefit payloads |
+| Receiver | `IbrInterface.publish_updates` on the configured IBR impl (Pattern S shared URL or Pattern E routed registry) |
 
 Recommended PBMS hook: when a disbursement batch reaches a terminal “paid / delivered” state (or country-defined equivalent), emit an IBR publish job.
 
@@ -96,7 +96,7 @@ When a beneficiary’s enrolment status changes (suspend, graduate, reinstate, d
 | Actor | System |
 |---|---|
 | Publisher | PBMS enrolment / exit / suspension workflows |
-| Receiver | IBR `POST /enrollment/updates` (API.IBR.01) |
+| Receiver | `IbrInterface.publish_updates` on configured impl (Pattern S or E) |
 
 Status values follow CD.IBR.01 (Active, Deceased, Graduated, Suspended, Inactive, Reinstated, Awaiting Renewal).
 
@@ -143,8 +143,8 @@ Related: Social Registry standards also describe SR updating IBR attributes in b
 | Process | Primary API | Direction |
 |---|---|---|
 | PRS.IBR.01 | API.IBR.02 `/enrolled` | SP-MIS → IBR |
-| PRS.IBR.02 | API.IBR.01 `/enrollment/updates` | SP-MIS → IBR |
-| PRS.IBR.03 | API.IBR.01 `/enrollment/updates` | SP-MIS → IBR |
+| PRS.IBR.02 | `publish_updates` (HTTP `/enrollment/updates`) | SP-MIS → IBR impl |
+| PRS.IBR.03 | `publish_updates` (HTTP `/enrollment/updates`) | SP-MIS → IBR impl |
 | PRS.IBR.04 | API.COM.01 Search (on SR) | IBR → SR |
 | Discovery / reporting | API.COM.01 Search (on IBR) | Client → IBR |
 | Event-driven consumers | API.COM.02 / .03 Subscribe / Notify | Bidirectional patterns |
