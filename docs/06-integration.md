@@ -1,6 +1,6 @@
 # Integration
 
-How PBMS and domain registries use the **IBR interface**. Storage topology is **Pattern S** (shared IBR) or **Pattern E** (per-registry) — implementation choice. See [Architecture](02-architecture.md).
+How PBMS and domain registries use the **IBR interface**. Storage topology is **Pattern S** (shared IBR) or **Pattern E** (per-registry) — implementation choice. Normative detail: [Feature Design Document](02-architecture.md).
 
 ## Integration map
 
@@ -28,8 +28,8 @@ How PBMS and domain registries use the **IBR interface**. Storage topology is **
 
 ### Contract in registry-platform
 
-- `IbrInterface` + DTOs in core (`interfaces/`)  
-- Optional HTTP controllers on staff/partner API that call `get_component()`  
+- `IbrInterface` + DTOs + `IbrFactory` in core (`interfaces/`) — same discovery model as Functional ID Generation  
+- Optional HTTP controllers on staff/partner API that call `IbrFactory.get_ibr()`  
 - Loaded extension selected by `REGISTRY_EXTENSION_MODULE`  
 
 ### Domain registries (farmer, nsr, disability, worker, …)

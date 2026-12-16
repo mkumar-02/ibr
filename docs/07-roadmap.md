@@ -2,7 +2,7 @@
 
 Aligned with OpenG2P platform roadmap: **finish DCI IBR work in 2026**.
 
-**Product shape:** IBR as **interface** in registry-platform; implementations in domain registries and/or dedicated IBR manifestation; Pattern **S** or **E** by implementation. See [Architecture](02-architecture.md).
+**Product shape:** IBR as **interface** in registry-platform; implementations in domain registries and/or dedicated IBR manifestation; Pattern **S** or **E** by implementation. See [Feature Design Document](02-architecture.md).
 
 ---
 

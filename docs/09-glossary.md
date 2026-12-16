@@ -10,6 +10,7 @@
 | **G2P Bridge** | OpenG2P service that executes disbursement envelopes; downstream of PBMS |
 | **IBR** | Integrated Beneficiary Registry — in OpenG2P, primarily an **interface** (capability); storage is pluggable |
 | **IbrInterface** | Abstract port in registry-platform defining publish / enrolled-check / get-enrolments (etc.) |
+| **IbrFactory** | Platform factory that loads `IbrService` from the active extension (same pattern as `G2PIdGeneratorFactory`) |
 | **Manifestation** | Deployable registry product on Registry Gen2 (e.g. NSR, Farmer, optional dedicated IBR) |
 | **Pattern S** | Single shared IBR instance implementing the interface; domain SRs read it |
 | **Pattern E** | Each domain registry implements the interface and stores IBR facts locally |

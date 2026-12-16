@@ -63,9 +63,9 @@ IBR remains both:
                               (via same interface)
 ```
 
-**Product shape: Interface (I)** — see [Architecture](02-architecture.md).
+**Product shape: Interface (I)** — see [Feature Design Document](02-architecture.md) (same style as [Functional ID Generation](https://docs.openg2p.org/products/registry/registry/design/functional-id-generation)).
 
-- Platform: `IbrInterface` (no data)  
+- Platform: `IbrInterface` + `IbrFactory` (no data)  
 - Impl: domain registries and/or dedicated IBR manifestation  
 - Topology: **Pattern S** (one shared IBR) or **Pattern E** (per-registry IBR) — by implementation
 

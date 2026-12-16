@@ -13,14 +13,14 @@ Cross-programme capability for who is enrolled where, and what benefits they hav
 | **Topology** | **Pattern S** — one shared IBR instance · **Pattern E** — IBR embedded per registry · or hybrid |
 | **PBMS** | Publishes / checks via IBR operations; routing config selects S vs E targets |
 
-Normative docs: [`docs/02-architecture.md`](docs/02-architecture.md).
+Normative design: [`docs/02-architecture.md`](docs/02-architecture.md) — **Feature Design Document**.
 
 ## Documentation
 
 | Document | Description |
 |---|---|
 | [Overview](docs/01-overview.md) | Problem and scope |
-| [Architecture](docs/02-architecture.md) | Interface + Pattern S/E |
+| [Feature design](docs/02-architecture.md) | Interface, factory, Pattern S/E, E2E, checklist |
 | [Domain model](docs/03-domain-model.md) | Logical entities |
 | [DCI processes](docs/04-dci-processes.md) | PRS.IBR.01–04 |
 | [APIs](docs/05-apis.md) | Ports + HTTP |

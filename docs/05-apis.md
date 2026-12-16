@@ -6,7 +6,7 @@ IBR’s **capability** follows DCI common methods plus IBR-specific operations. 
 - [spdci/standards](https://github.com/spdci/standards)
 - [spdci/schemas `extensions/ibr/v1`](https://github.com/spdci/schemas/tree/main/extensions/ibr/v1)
 
-**Product shape: Interface (I).** Operations are defined on `IbrInterface` in registry-platform. HTTP surfaces are exposed by **registry** staff/partner APIs (dedicated IBR manifestation and/or domain registries). The interface holds **no** data.
+**Product shape: Interface (I).** Operations are defined on `IbrInterface` in registry-platform (see [Feature Design Document](02-architecture.md) §§5–7). HTTP surfaces are exposed by **registry** staff/partner APIs (dedicated IBR manifestation and/or domain registries). The interface holds **no** data.
 
 ## Contract first (ports)
 

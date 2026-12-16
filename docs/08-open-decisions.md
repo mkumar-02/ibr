@@ -2,7 +2,7 @@
 
 Resolve open items before large-scale implementation. Record the chosen option and date when decided.
 
-**Start here:** [Decision 0 — Product shape](#0-product-shape-where-ibr-lives) — normative design in [Architecture](02-architecture.md).
+**Start here:** [Decision 0 — Product shape](#0-product-shape-where-ibr-lives) — normative design in [Feature Design Document](02-architecture.md).
 
 ---
 
